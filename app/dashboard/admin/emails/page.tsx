@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge, CountBadge } from '@/components/ui/badge'
+import { Badge, CountBadge, type Tone } from '@/components/ui/badge'
 import { EmptyState, InlineLoading } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
 import type { ContactoEmail } from '@/lib/emails/contactos'
@@ -283,8 +283,11 @@ export default function EmailsPage() {
               const entrante = email.direction === 'INBOUND'
               const nombre = entrante ? email.fromName || email.from : `Para: ${email.contacto?.nombre ?? email.to[0]}`
               const respuestas = email._count?.replies ?? 0
+              const casilla = entrante ? casillaDestino(email.to) : null
+              const color = casilla && casilla !== 'contacto' ? COLOR_CASILLA[casilla] ?? COLOR_OTRA_CASILLA : null
               return (
                 <li key={email.id} className={cn('group relative', sinLeer && 'bg-primary-soft/40')}>
+                  {color && <span className={cn('absolute inset-y-0 left-0 w-1', color.franja)} aria-hidden />}
                   <div className="flex items-start gap-3 px-card-sm py-3">
                     <input
                       type="checkbox"
@@ -307,6 +310,11 @@ export default function EmailsPage() {
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="flex min-w-0 items-center gap-2">
                           <span className={cn('truncate text-body', sinLeer ? 'font-semibold text-ink' : 'font-medium text-ink')}>{nombre}</span>
+                          {color && (
+                            <Badge size="sm" tone={color.tone} className="shrink-0">
+                              Para {casilla}@
+                            </Badge>
+                          )}
                           <EtiquetaContacto contacto={email.contacto} />
                         </span>
                         <span className={cn('shrink-0 text-label tnum', sinLeer ? 'font-semibold text-primary' : 'text-ink-3')}>
@@ -359,6 +367,24 @@ export default function EmailsPage() {
       </Card>
     </div>
   )
+}
+
+/*
+ * A qué casilla nuestra llegó. SES recibe cualquier dirección @quieromisas.com
+ * y todo cae en esta bandeja; el color dice cuál. contacto@ es la de siempre y
+ * no lleva marca.
+ */
+const COLOR_CASILLA: Record<string, { tone: Tone; franja: string }> = {
+  vir: { tone: 'info', franja: 'bg-info-solid' },
+}
+const COLOR_OTRA_CASILLA = { tone: 'warning' as Tone, franja: 'bg-warning-solid' }
+
+function casillaDestino(to: string[]): string | null {
+  for (const t of to) {
+    const dir = (t.match(/<([^>]+)>/)?.[1] ?? t).trim().toLowerCase()
+    if (dir.endsWith('@quieromisas.com')) return dir.split('@')[0]
+  }
+  return null
 }
 
 /** Quién es: cliente (con su sociedad) o lead. Sin etiqueta = desconocido. */
